@@ -311,39 +311,50 @@ let chartStock = null, chartOrder = null;
 let countdownTimer = null;
 let secondsLeft = REFRESH_MS/1000;
 
-/* ================= GVIZ FETCH (JSONP) ================= */
-function gvizFetch(sheetName){
-  return new Promise((resolve, reject) => {
-    const cb = "gviz_cb_" + Math.random().toString(36).slice(2,10);
-    let scriptEl;
-    const timeout = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, 15000);
-    function cleanup(){
-      clearTimeout(timeout);
-      delete window[cb];
-      if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
-    }
-    window[cb] = (data) => { cleanup(); resolve(data); };
-    const url = "https://docs.google.com/spreadsheets/d/" + SHEET_ID +
-      "/gviz/tq?tqx=out:json;responseHandler=" + cb +
-      "&sheet=" + encodeURIComponent(sheetName) + "&_=" + Date.now();
-    scriptEl = document.createElement("script");
-    scriptEl.src = url;
-    scriptEl.onerror = () => { cleanup(); reject(new Error("script load error")); };
-    document.body.appendChild(scriptEl);
-  });
+/* ================= DATA SOURCE (Published CSV) ================= */
+// File > Share > Publish to web đã được bật, dùng endpoint CSV công khai này
+// thay cho gviz (endpoint gviz hiện bị Google chặn gọi từ domain khác).
+const PUB_ID = "2PACX-1vQKoK8JeIVmqpj6PJgN18pic0aMq2Iv32-X3msEtECi7RLnOUFaAJjPwPcJldZfsy48sg7MKQ0tyOkp";
+const GID = { MASTER: "0", PHAN_QUYEN: "199108244" };
+
+function csvUrl(gid){
+  return "https://docs.google.com/spreadsheets/d/e/" + PUB_ID + "/pub?gid=" + gid + "&single=true&output=csv&_=" + Date.now();
 }
 
-function rowsFromGviz(data){
-  if (!data || !data.table || !data.table.rows) return [];
-  return data.table.rows.map(r => (r.c || []).map(c => (c ? c.v : null)));
+async function fetchCsvRows(gid){
+  const res = await fetch(csvUrl(gid), { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const text = await res.text();
+  return parseCsv(text);
+}
+
+// Trình phân tích CSV đơn giản, hỗ trợ dấu ngoặc kép bao quanh trường chứa dấu phẩy/xuống dòng.
+function parseCsv(text){
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i], next = text[i+1];
+    if (inQuotes){
+      if (ch === '"' && next === '"'){ field += '"'; i++; }
+      else if (ch === '"'){ inQuotes = false; }
+      else { field += ch; }
+    } else {
+      if (ch === '"'){ inQuotes = true; }
+      else if (ch === ','){ row.push(field); field = ""; }
+      else if (ch === '\r'){ /* skip */ }
+      else if (ch === '\n'){ row.push(field); rows.push(row); row = []; field = ""; }
+      else { field += ch; }
+    }
+  }
+  if (field.length || row.length){ row.push(field); rows.push(row); }
+  return rows;
 }
 
 /* ================= LOGIN FLOW ================= */
 async function loadPermissions(){
   const foot = document.getElementById("loginFoot");
   try{
-    const data = await gvizFetch("Phân Quyền");
-    const rows = rowsFromGviz(data);
+    const rows = await fetchCsvRows(GID.PHAN_QUYEN);
     permissionMap = {};
     rows.forEach(r => {
       const email = (r[0] || "").toString().trim().toLowerCase();
@@ -355,7 +366,7 @@ async function loadPermissions(){
     });
     foot.textContent = "Sẵn sàng · " + Object.keys(permissionMap).length + " tài khoản trong hệ thống";
   }catch(e){
-    foot.textContent = "Không kết nối được danh sách phân quyền. Kiểm tra lại quyền chia sẻ của Google Sheet.";
+    foot.textContent = "Không kết nối được danh sách phân quyền. Chi tiết lỗi: " + (e && e.message ? e.message : e);
     foot.style.color = "var(--red)";
   }
 }
@@ -421,8 +432,7 @@ function startCountdown(){
 async function refreshAll(){
   document.getElementById("refreshText").textContent = "đang cập nhật…";
   try{
-    const data = await gvizFetch("Master");
-    const rows = rowsFromGviz(data);
+    const rows = await fetchCsvRows(GID.MASTER);
     // keep only real weekly data rows (Manufacturer block week col looks like "W0","W1"...)
     const weekRows = rows.filter(r => typeof r[0] === "string" && /^W\d+/.test(r[0]));
 
