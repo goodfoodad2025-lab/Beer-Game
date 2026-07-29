@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trạm Điều Khiển Chuỗi Cung Ứng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0f14;
+    --panel:#111820;
+    --panel-2:#151d27;
+    --border:#213040;
+    --text:#e7eef5;
+    --text-dim:#7d8fa3;
+    --text-faint:#4d5c6d;
+    --cyan:#38d9c9;
+    --amber:#ffb020;
+    --red:#ff5163;
+    --blue:#4c8dff;
+    --green:#3ecf8e;
+    --radius:10px;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+    --font-body:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--font-body);}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(76,141,255,0.08), transparent 60%),
+      radial-gradient(1000px 500px at 100% 0%, rgba(56,217,201,0.06), transparent 55%),
+      var(--bg);
+  }
+  ::selection{background:var(--cyan); color:#00201c;}
+  a{color:var(--cyan);}
+  button{font-family:var(--font-body);}
+
+  /* ---------- LOGIN ---------- */
+  #loginScreen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .login-card{
+    width:100%;
+    max-width:400px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:32px 28px;
+    position:relative;
+    overflow:hidden;
+  }
+  .login-card::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:3px;
+    background:linear-gradient(90deg, var(--cyan), var(--blue), var(--amber));
+  }
+  .login-eyebrow{
+    display:flex; align-items:center; gap:8px;
+    font-family:var(--font-mono); font-size:11px; letter-spacing:.14em;
+    color:var(--text-dim); text-transform:uppercase; margin-bottom:14px;
+  }
+  .led{width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green);}
+  @media (prefers-reduced-motion: no-preference){
+    .led.pulse{animation:pulse 1.8s ease-in-out infinite;}
+  }
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.35;}}
+  .login-card h1{
+    font-family:var(--font-display); font-size:22px; margin:0 0 6px; line-height:1.25;
+  }
+  .login-card p{color:var(--text-dim); font-size:13.5px; margin:0 0 24px; line-height:1.5;}
+  label{display:block; font-size:12px; color:var(--text-dim); margin-bottom:6px; font-family:var(--font-mono); letter-spacing:.04em;}
+  input[type=email]{
+    width:100%; background:#0c1319; border:1px solid var(--border); color:var(--text);
+    padding:12px 14px; border-radius:8px; font-size:14px; font-family:var(--font-body);
+    outline:none; transition:border-color .15s;
+  }
+  input[type=email]:focus{border-color:var(--cyan); box-shadow:0 0 0 3px rgba(56,217,201,0.12);}
+  .login-btn{
+    margin-top:16px; width:100%; padding:12px 14px; border-radius:8px; border:none;
+    background:var(--cyan); color:#00251f; font-weight:600; font-size:14px; cursor:pointer;
+    transition:transform .1s, background .15s;
+  }
+  .login-btn:hover{background:#4fe6d5;}
+  .login-btn:active{transform:scale(.98);}
+  .login-error{
+    margin-top:14px; font-size:13px; color:var(--red); display:none;
+    background:rgba(255,81,99,0.08); border:1px solid rgba(255,81,99,0.3);
+    padding:10px 12px; border-radius:8px;
+  }
+  .login-foot{margin-top:18px; font-size:11.5px; color:var(--text-faint); font-family:var(--font-mono);}
+
+  /* ---------- DASHBOARD SHELL ---------- */
+  #dashScreen{display:none; min-height:100vh; padding-bottom:60px;}
+  header.topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:16px 28px; border-bottom:1px solid var(--border);
+    background:rgba(17,24,32,0.7); backdrop-filter:blur(6px);
+    position:sticky; top:0; z-index:20;
+    flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-title{font-family:var(--font-display); font-weight:700; font-size:16px; letter-spacing:.01em;}
+  .brand-sub{font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint); letter-spacing:.1em; text-transform:uppercase;}
+  .topbar-right{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  .role-badge{
+    font-family:var(--font-mono); font-size:11.5px; padding:6px 12px; border-radius:100px;
+    border:1px solid var(--border); color:var(--text-dim); display:flex; align-items:center; gap:8px;
+  }
+  .role-badge b{color:var(--text); font-weight:600;}
+  .refresh-chip{
+    font-family:var(--font-mono); font-size:11px; color:var(--text-dim);
+    display:flex; align-items:center; gap:7px; padding:6px 10px; border:1px solid var(--border); border-radius:100px;
+  }
+  .ring{width:14px; height:14px; border-radius:50%; border:2px solid var(--border); border-top-color:var(--cyan); }
+  @media (prefers-reduced-motion: no-preference){ .ring{animation:spin 1s linear infinite;} }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .logout-btn{
+    background:transparent; border:1px solid var(--border); color:var(--text-dim);
+    padding:7px 14px; border-radius:100px; font-size:12px; cursor:pointer; transition:.15s;
+  }
+  .logout-btn:hover{color:var(--text); border-color:var(--text-dim);}
+
+  main{max-width:1240px; margin:0 auto; padding:22px 24px;}
+
+  /* admin overview strip */
+  .overview-strip{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px;}
+  .ov-card{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px 16px; cursor:pointer; transition:border-color .15s, transform .1s;
+    position:relative;
+  }
+  .ov-card:hover{border-color:var(--cyan); transform:translateY(-1px);}
+  .ov-card.active{border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan) inset;}
+  .ov-card .ov-name{font-family:var(--font-mono); font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.08em;}
+  .ov-card .ov-status{font-family:var(--font-display); font-size:15px; font-weight:600; margin-top:6px;}
+  .status-dot{display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:middle;}
+
+  .section-label{
+    font-family:var(--font-mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--text-faint); margin:0 0 12px; display:flex; align-items:center; gap:8px;
+  }
+  .section-label::after{content:""; flex:1; height:1px; background:var(--border);}
+
+  /* KPI cards */
+  .kpi-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:26px;}
+  .kpi{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px;
+  }
+  .kpi-label{font-family:var(--font-mono); font-size:10.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.08em;}
+  .kpi-value{font-family:var(--font-mono); font-size:26px; font-weight:600; margin-top:8px; color:var(--text);}
+  .kpi-value.warn{color:var(--amber);}
+  .kpi-value.crit{color:var(--red);}
+  .kpi-value.ok{color:var(--green);}
+  .kpi-sub{font-size:11.5px; color:var(--text-faint); margin-top:4px;}
+
+  /* Alerts */
+  .alerts-wrap{margin-bottom:26px;}
+  .alert-card{
+    display:flex; gap:12px; align-items:flex-start;
+    background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--border);
+    border-radius:8px; padding:12px 14px; margin-bottom:8px;
+  }
+  .alert-card.crit{border-left-color:var(--red);}
+  .alert-card.warn{border-left-color:var(--amber);}
+  .alert-card.info{border-left-color:var(--blue);}
+  .alert-card.ok{border-left-color:var(--green);}
+  .alert-icon{font-size:16px; line-height:1;}
+  .alert-title{font-size:13.5px; font-weight:600; margin-bottom:2px;}
+  .alert-body{font-size:12.5px; color:var(--text-dim); line-height:1.5;}
+
+  /* Charts */
+  .chart-grid{display:grid; grid-template-columns:1.3fr 1fr; gap:14px; margin-bottom:26px;}
+  .panel{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px;}
+  .panel h3{margin:0 0 12px; font-family:var(--font-display); font-size:14px; font-weight:600;}
+  .chart-box{height:230px; position:relative;}
+
+  /* Table */
+  .table-wrap{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;}
+  table{width:100%; border-collapse:collapse; font-family:var(--font-mono); font-size:12.5px;}
+  thead th{
+    background:var(--panel-2); color:var(--text-dim); text-align:right; padding:10px 12px;
+    font-weight:500; text-transform:uppercase; font-size:10.5px; letter-spacing:.06em;
+    position:sticky; top:57px;
+    border-bottom:1px solid var(--border);
+  }
+  thead th:first-child, tbody td:first-child{text-align:left;}
+  tbody td{padding:8px 12px; text-align:right; border-bottom:1px solid rgba(255,255,255,0.04); color:var(--text);}
+  tbody tr:hover{background:rgba(255,255,255,0.02);}
+  tbody tr.current-row{background:rgba(56,217,201,0.06); box-shadow:inset 3px 0 0 var(--cyan);}
+  .table-scroll{max-height:360px; overflow:auto;}
+  .neg{color:var(--red); font-weight:600;}
+
+  .footer-note{text-align:center; color:var(--text-faint); font-size:11px; font-family:var(--font-mono); margin-top:30px;}
+
+  @media (max-width: 900px){
+    .kpi-grid{grid-template-columns:repeat(2,1fr);}
+    .overview-strip{grid-template-columns:repeat(2,1fr);}
+    .chart-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-eyebrow"><span class="led pulse"></span> TRẠM GIÁM SÁT · TRỰC TUYẾN</div>
+    <h1>Trạm Điều Khiển Chuỗi Cung Ứng</h1>
+    <p>Nhập email đã được cấp quyền để xem báo cáo thời gian thực theo đúng vai trò của bạn (Retailer / Wholesaler / Distributor / Manufacturer).</p>
+    <form id="loginForm">
+      <label for="emailInput">Email</label>
+      <input type="email" id="emailInput" placeholder="ten.ban@gmail.com" required autocomplete="email">
+      <button type="submit" class="login-btn" id="loginBtn">Vào trạm điều khiển</button>
+    </form>
+    <div class="login-error" id="loginError"></div>
+    <div class="login-foot" id="loginFoot">Đang kết nối tới danh sách phân quyền…</div>
+  </div>
+</div>
+
+<!-- ============ DASHBOARD ============ -->
+<div id="dashScreen">
+  <header class="topbar">
+    <div class="brand">
+      <span class="led pulse" style="background:var(--cyan); box-shadow:0 0 8px var(--cyan);"></span>
+      <div>
+        <div class="brand-title">Trạm Điều Khiển Chuỗi Cung Ứng</div>
+        <div class="brand-sub">Beer Distribution Game · Live</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="role-badge" id="roleBadge">—</div>
+      <div class="refresh-chip"><span class="ring" id="refreshRing"></span> <span id="refreshText">đang tải…</span></div>
+      <button class="logout-btn" id="logoutBtn">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="overviewStrip" class="overview-strip" style="display:none;"></div>
+
+    <div class="section-label" id="boardLabel">Báo cáo</div>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="alerts-wrap" id="alertsWrap"></div>
+
+    <div class="chart-grid">
+      <div class="panel">
+        <h3>Tồn kho &amp; Thiếu hàng theo tuần</h3>
+        <div class="chart-box"><canvas id="chartStock"></canvas></div>
+      </div>
+      <div class="panel">
+        <h3>Đặt hàng vs Nhu cầu thực tế</h3>
+        <div class="chart-box"><canvas id="chartOrder"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section-label">Nhật ký chi tiết theo tuần</div>
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Tuần</th>
+              <th>Tồn kho đầu kỳ</th>
+              <th>Đặt hàng</th>
+              <th>Hàng nhập về</th>
+              <th>Nhu cầu</th>
+              <th>Giao hàng</th>
+              <th>Thiếu hàng</th>
+              <th>Chi phí lũy kế</th>
+              <th>Chi phí tuần</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer-note">Dữ liệu đọc trực tiếp từ Google Sheet · Tự động làm mới mỗi 10 giây</div>
+  </main>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const SHEET_ID = "1xcaOGmZyf0G2KqywfwYOkGnbcCTB18GQZqYdEAgb9P0";
+const REFRESH_MS = 10000;
+
+const ROLE_CONFIG = {
+  Manufacturer: { label:"Nhà Sản Xuất",   color:"var(--blue)",  cols:{week:0,  beg:1,  order:2,  incoming:3,  demand:4,  shipment:5,  backorder:6,  cost:7} },
+  Distributor:  { label:"Nhà Phân Phối",  color:"var(--cyan)",  cols:{week:9,  beg:10, order:11, incoming:12, demand:13, shipment:14, backorder:15, cost:16} },
+  Wholesaler:   { label:"Nhà Bán Buôn",   color:"var(--amber)", cols:{week:18, beg:19, order:20, incoming:21, demand:22, shipment:23, backorder:24, cost:25} },
+  Retailer:     { label:"Nhà Bán Lẻ",     color:"var(--green)", cols:{week:27, beg:28, order:29, incoming:30, demand:31, shipment:32, backorder:33, cost:34} }
+};
+const ROLE_ORDER = ["Retailer","Wholesaler","Distributor","Manufacturer"];
+
+/* ================= STATE ================= */
+let permissionMap = {};   // email(lowercase) -> {role, name}
+let currentUser = null;   // {email, role, name}
+let currentBoardRole = null; // which role board is being displayed (matters for Admin)
+let refreshTimer = null;
+let chartStock = null, chartOrder = null;
+let countdownTimer = null;
+let secondsLeft = REFRESH_MS/1000;
+
+/* ================= GVIZ FETCH (JSONP) ================= */
+function gvizFetch(sheetName){
+  return new Promise((resolve, reject) => {
+    const cb = "gviz_cb_" + Math.random().toString(36).slice(2,10);
+    let scriptEl;
+    const timeout = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, 15000);
+    function cleanup(){
+      clearTimeout(timeout);
+      delete window[cb];
+      if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+    }
+    window[cb] = (data) => { cleanup(); resolve(data); };
+    const url = "https://docs.google.com/spreadsheets/d/" + SHEET_ID +
+      "/gviz/tq?tqx=out:json;responseHandler=" + cb +
+      "&sheet=" + encodeURIComponent(sheetName) + "&_=" + Date.now();
+    scriptEl = document.createElement("script");
+    scriptEl.src = url;
+    scriptEl.onerror = () => { cleanup(); reject(new Error("script load error")); };
+    document.body.appendChild(scriptEl);
+  });
+}
+
+function rowsFromGviz(data){
+  if (!data || !data.table || !data.table.rows) return [];
+  return data.table.rows.map(r => (r.c || []).map(c => (c ? c.v : null)));
+}
+
+/* ================= LOGIN FLOW ================= */
+async function loadPermissions(){
+  const foot = document.getElementById("loginFoot");
+  try{
+    const data = await gvizFetch("Phân Quyền");
+    const rows = rowsFromGviz(data);
+    permissionMap = {};
+    rows.forEach(r => {
+      const email = (r[0] || "").toString().trim().toLowerCase();
+      const role = (r[1] || "").toString().trim();
+      const name = (r[2] || "").toString().trim();
+      if (!email || !role) return;
+      if (email === "email") return; // bỏ qua dòng tiêu đề nếu bị đọc lẫn vào dữ liệu
+      permissionMap[email] = { role, name };
+    });
+    foot.textContent = "Sẵn sàng · " + Object.keys(permissionMap).length + " tài khoản trong hệ thống";
+  }catch(e){
+    foot.textContent = "Không kết nối được danh sách phân quyền. Kiểm tra lại quyền chia sẻ của Google Sheet.";
+    foot.style.color = "var(--red)";
+  }
+}
+
+document.getElementById("loginForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const emailRaw = document.getElementById("emailInput").value.trim().toLowerCase();
+  const errBox = document.getElementById("loginError");
+  errBox.style.display = "none";
+  const rec = permissionMap[emailRaw];
+  if (!rec){
+    errBox.textContent = "Email này chưa được cấp quyền truy cập. Liên hệ Admin để được thêm vào danh sách Phân Quyền.";
+    errBox.style.display = "block";
+    return;
+  }
+  currentUser = { email: emailRaw, role: rec.role, name: rec.name || emailRaw };
+  enterDashboard();
+});
+
+document.getElementById("logoutBtn").addEventListener("click", () => {
+  currentUser = null;
+  clearInterval(refreshTimer);
+  clearInterval(countdownTimer);
+  document.getElementById("dashScreen").style.display = "none";
+  document.getElementById("loginScreen").style.display = "flex";
+  document.getElementById("emailInput").value = "";
+});
+
+/* ================= DASHBOARD ENTRY ================= */
+function enterDashboard(){
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("dashScreen").style.display = "block";
+
+  const isAdmin = currentUser.role === "Admin";
+  const roleBadge = document.getElementById("roleBadge");
+  roleBadge.innerHTML = `<b>${escapeHtml(currentUser.name)}</b> · ${escapeHtml(currentUser.role)}`;
+
+  const overviewStrip = document.getElementById("overviewStrip");
+  if (isAdmin){
+    overviewStrip.style.display = "grid";
+    currentBoardRole = ROLE_ORDER[0];
+  } else {
+    overviewStrip.style.display = "none";
+    currentBoardRole = ROLE_CONFIG[currentUser.role] ? currentUser.role : ROLE_ORDER[0];
+  }
+
+  refreshAll();
+  refreshTimer = setInterval(refreshAll, REFRESH_MS);
+  startCountdown();
+}
+
+function startCountdown(){
+  secondsLeft = REFRESH_MS/1000;
+  clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    secondsLeft -= 1;
+    if (secondsLeft < 0) secondsLeft = REFRESH_MS/1000;
+    document.getElementById("refreshText").textContent = "làm mới sau " + secondsLeft + "s";
+  }, 1000);
+}
+
+/* ================= DATA REFRESH ================= */
+async function refreshAll(){
+  document.getElementById("refreshText").textContent = "đang cập nhật…";
+  try{
+    const data = await gvizFetch("Master");
+    const rows = rowsFromGviz(data);
+    // keep only real weekly data rows (Manufacturer block week col looks like "W0","W1"...)
+    const weekRows = rows.filter(r => typeof r[0] === "string" && /^W\d+/.test(r[0]));
+
+    const parsed = {};
+    ROLE_ORDER.forEach(role => { parsed[role] = extractRoleSeries(weekRows, role); });
+
+    if (currentUser.role === "Admin"){
+      renderOverviewStrip(parsed);
+    }
+    renderBoard(currentBoardRole, parsed[currentBoardRole]);
+
+    secondsLeft = REFRESH_MS/1000;
+    document.getElementById("refreshText").textContent = "cập nhật lúc " + new Date().toLocaleTimeString("vi-VN");
+  }catch(e){
+    document.getElementById("refreshText").textContent = "lỗi kết nối, sẽ thử lại…";
+  }
+}
+
+function extractRoleSeries(weekRows, role){
+  const c = ROLE_CONFIG[role].cols;
+  return weekRows.map(r => ({
+    week: r[c.week],
+    beg: toNum(r[c.beg]),
+    order: toNum(r[c.order]),
+    incoming: toNum(r[c.incoming]),
+    demand: toNum(r[c.demand]),
+    shipment: toNum(r[c.shipment]),
+    backorder: toNum(r[c.backorder]),
+    cost: toNum(r[c.cost])
+  }));
+}
+
+function toNum(v){
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return isNaN(n) ? null : n;
+}
+
+/* ================= OVERVIEW STRIP (ADMIN) ================= */
+function renderOverviewStrip(parsedByRole){
+  const strip = document.getElementById("overviewStrip");
+  strip.innerHTML = "";
+  ROLE_ORDER.forEach(role => {
+    const series = parsedByRole[role];
+    const last = lastMeaningfulRow(series);
+    const status = statusFor(series, last);
+    const card = document.createElement("div");
+    card.className = "ov-card" + (role === currentBoardRole ? " active" : "");
+    card.innerHTML = `
+      <div class="ov-name">${ROLE_CONFIG[role].label}</div>
+      <div class="ov-status"><span class="status-dot" style="background:${status.color}"></span>${status.text}</div>
+    `;
+    card.addEventListener("click", () => {
+      currentBoardRole = role;
+      renderOverviewStrip(parsedByRole);
+      renderBoard(role, parsedByRole[role]);
+    });
+    strip.appendChild(card);
+  });
+}
+
+function statusFor(series, last){
+  if (!last) return { color:"var(--text-faint)", text:"Chưa có dữ liệu" };
+  if ((last.backorder || 0) > 0) return { color:"var(--red)", text:"Thiếu hàng" };
+  const alerts = computeAlerts(series, last);
+  if (alerts.some(a => a.level === "warn")) return { color:"var(--amber)", text:"Cần chú ý" };
+  return { color:"var(--green)", text:"Ổn định" };
+}
+
+/* ================= BOARD RENDER ================= */
+function lastMeaningfulRow(series){
+  for (let i = series.length - 1; i >= 0; i--){
+    if (series[i].cost !== null || series[i].beg !== null) return series[i];
+  }
+  return null;
+}
+
+function renderBoard(role, series){
+  document.getElementById("boardLabel").textContent =
+    "Báo cáo · " + ROLE_CONFIG[role].label + (currentUser.role === "Admin" ? " (xem với quyền Admin)" : "");
+
+  const last = lastMeaningfulRow(series);
+  const idx = series.indexOf(last);
+  const prev = idx > 0 ? series[idx-1] : null;
+
+  renderKPIs(last, prev);
+  renderAlerts(computeAlerts(series, last));
+  renderCharts(series);
+  renderTable(series, idx);
+}
+
+function renderKPIs(last, prev){
+  const grid = document.getElementById("kpiGrid");
+  if (!last){ grid.innerHTML = "<div class='kpi'>Chưa có dữ liệu tuần nào.</div>"; return; }
+  const weekDelta = (last.cost !== null && prev && prev.cost !== null) ? (last.cost - prev.cost) : null;
+  const boClass = (last.backorder || 0) > 0 ? "crit" : "ok";
+
+  grid.innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">Tuần gần nhất</div>
+      <div class="kpi-value">${last.week || "—"}</div>
+      <div class="kpi-sub">Dữ liệu mới nhất ghi nhận</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Tồn kho đầu kỳ</div>
+      <div class="kpi-value">${fmt(last.beg)}</div>
+      <div class="kpi-sub">Đơn vị sản phẩm</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Thiếu hàng (Backorder)</div>
+      <div class="kpi-value ${boClass}">${fmt(last.backorder)}</div>
+      <div class="kpi-sub">${(last.backorder||0) > 0 ? "Đang nợ đơn hàng" : "Không nợ đơn hàng"}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Đặt hàng tuần này</div>
+      <div class="kpi-value">${fmt(last.order)}</div>
+      <div class="kpi-sub">Nhu cầu thực tế: ${fmt(last.demand)}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Chi phí lũy kế</div>
+      <div class="kpi-value">${fmt(last.cost)}</div>
+      <div class="kpi-sub">${weekDelta !== null ? "Tăng " + fmt(weekDelta) + " so với tuần trước" : "—"}</div>
+    </div>
+  `;
+}
+
+/* ---- Alert engine ---- */
+function computeAlerts(series, last){
+  const alerts = [];
+  if (!last) return alerts;
+  const idx = series.indexOf(last);
+  const history = series.slice(Math.max(0, idx-6), idx).filter(r => r.beg !== null);
+
+  // 1. Backorder hiện tại
+  if ((last.backorder || 0) > 0){
+    const streak = countBackorderStreak(series, idx);
+    alerts.push({
+      level: "crit",
+      icon: "🔴",
+      title: "Đang thiếu hàng — " + fmt(last.backorder) + " đơn vị chưa giao được",
+      body: streak > 1
+        ? "Tình trạng thiếu hàng đã kéo dài " + streak + " tuần liên tiếp. Khách hàng phía sau đang phải chờ. Cân nhắc tăng lượng đặt hàng ở các tuần tới."
+        : "Lượng hàng trong kho không đủ để đáp ứng nhu cầu tuần này. Theo dõi sát và cân nhắc tăng đặt hàng nếu tình trạng lặp lại."
+    });
+  }
+
+  // 2. Tồn kho dư thừa
+  if (history.length >= 3){
+    const avgBeg = avg(history.map(r => r.beg));
+    if (avgBeg > 0 && last.beg !== null && last.beg > avgBeg * 2){
+      alerts.push({
+        level: "warn",
+        icon: "🟠",
+        title: "Tồn kho đang dư thừa cao hơn bình thường",
+        body: "Tồn kho hiện tại (" + fmt(last.beg) + ") cao gấp hơn 2 lần trung bình " + history.length + " tuần gần đây (" + fmt(round1(avgBeg)) + "). Đặt hàng quá tay sẽ làm tăng chi phí lưu kho — cân nhắc giảm lượng đặt kỳ tới."
+      });
+    }
+  }
+
+  // 3. Bullwhip: đặt hàng lệch xa nhu cầu thực tế
+  if (history.length >= 3 && last.order !== null){
+    const avgDemand = avg(history.map(r => r.demand).filter(v => v !== null));
+    if (avgDemand > 0){
+      const diff = Math.abs(last.order - avgDemand);
+      if (diff >= Math.max(6, avgDemand * 0.7)){
+        alerts.push({
+          level: "warn",
+          icon: "🟡",
+          title: "Lượng đặt hàng lệch nhiều so với nhu cầu thực tế",
+          body: "Bạn đang đặt " + fmt(last.order) + " trong khi nhu cầu trung bình gần đây chỉ khoảng " + fmt(round1(avgDemand)) + ". Đặt hàng dao động mạnh so với nhu cầu thực là dấu hiệu của hiệu ứng Bullwhip — nên đặt theo nhịp ổn định hơn."
+        });
+      }
+    }
+  }
+
+  // 4. Chi phí tăng nhanh bất thường
+  const idxPrev = idx - 1;
+  if (idxPrev >= 1 && series[idxPrev].cost !== null && series[idxPrev-1] !== undefined){
+    const deltas = [];
+    for (let i = Math.max(1, idx-5); i <= idx; i++){
+      if (series[i] && series[i-1] && series[i].cost !== null && series[i-1].cost !== null){
+        deltas.push(series[i].cost - series[i-1].cost);
+      }
+    }
+    if (deltas.length >= 3){
+      const lastDelta = deltas[deltas.length-1];
+      const priorDeltas = deltas.slice(0, -1);
+      const avgDelta = avg(priorDeltas);
+      if (avgDelta > 0 && lastDelta > avgDelta * 1.5){
+        alerts.push({
+          level: "info",
+          icon: "🔵",
+          title: "Chi phí tuần này tăng nhanh hơn bình thường",
+          body: "Chi phí phát sinh tuần này là " + fmt(round1(lastDelta)) + ", cao hơn mức trung bình gần đây (" + fmt(round1(avgDelta)) + "). Nguyên nhân thường do tồn kho dư thừa hoặc thiếu hàng gây phạt chi phí."
+        });
+      }
+    }
+  }
+
+  if (alerts.length === 0){
+    alerts.push({
+      level: "ok",
+      icon: "🟢",
+      title: "Đang vận hành ổn định",
+      body: "Không phát hiện bất thường về tồn kho, thiếu hàng hay chi phí trong tuần gần nhất."
+    });
+  }
+  return alerts;
+}
+
+function countBackorderStreak(series, idx){
+  let n = 0;
+  for (let i = idx; i >= 0; i--){
+    if ((series[i].backorder || 0) > 0) n++; else break;
+  }
+  return n;
+}
+
+function renderAlerts(alerts){
+  const wrap = document.getElementById("alertsWrap");
+  wrap.innerHTML = alerts.map(a => `
+    <div class="alert-card ${a.level}">
+      <div class="alert-icon">${a.icon}</div>
+      <div>
+        <div class="alert-title">${escapeHtml(a.title)}</div>
+        <div class="alert-body">${escapeHtml(a.body)}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+/* ---- Charts ---- */
+function renderCharts(series){
+  const labels = series.map(r => r.week);
+  const stockData = series.map(r => r.beg);
+  const backorderData = series.map(r => r.backorder);
+  const orderData = series.map(r => r.order);
+  const demandData = series.map(r => r.demand);
+
+  const gridColor = "rgba(255,255,255,0.06)";
+  const tickColor = "#7d8fa3";
+  const commonScales = {
+    x: { ticks:{ color:tickColor, font:{ family:"IBM Plex Mono", size:10 } }, grid:{ color:gridColor } },
+    y: { ticks:{ color:tickColor, font:{ family:"IBM Plex Mono", size:10 } }, grid:{ color:gridColor } }
+  };
+
+  if (chartStock) chartStock.destroy();
+  chartStock = new Chart(document.getElementById("chartStock"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label:"Tồn kho", data:stockData, borderColor:"#38d9c9", backgroundColor:"rgba(56,217,201,0.12)", tension:0.25, fill:true, pointRadius:0, borderWidth:2 },
+        { label:"Thiếu hàng", data:backorderData, borderColor:"#ff5163", backgroundColor:"rgba(255,81,99,0.12)", tension:0.25, fill:true, pointRadius:0, borderWidth:2 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:"#e7eef5", font:{ family:"Inter", size:11 } } } },
+      scales: commonScales
+    }
+  });
+
+  if (chartOrder) chartOrder.destroy();
+  chartOrder = new Chart(document.getElementById("chartOrder"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label:"Đặt hàng", data:orderData, borderColor:"#ffb020", tension:0.25, pointRadius:0, borderWidth:2 },
+        { label:"Nhu cầu thực tế", data:demandData, borderColor:"#4c8dff", tension:0.25, pointRadius:0, borderWidth:2, borderDash:[4,3] }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:"#e7eef5", font:{ family:"Inter", size:11 } } } },
+      scales: commonScales
+    }
+  });
+}
+
+/* ---- Table ---- */
+function renderTable(series, currentIdx){
+  const body = document.getElementById("tableBody");
+  body.innerHTML = series.map((r, i) => {
+    const isCurrent = i === currentIdx;
+    const prev = i > 0 ? series[i-1] : null;
+    const weekCost = (r.cost !== null && prev && prev.cost !== null) ? round1(r.cost - prev.cost) : null;
+    return `
+      <tr class="${isCurrent ? "current-row" : ""}">
+        <td>${r.week || ""}</td>
+        <td>${fmt(r.beg)}</td>
+        <td>${fmt(r.order)}</td>
+        <td>${fmt(r.incoming)}</td>
+        <td>${fmt(r.demand)}</td>
+        <td>${fmt(r.shipment)}</td>
+        <td class="${(r.backorder||0) > 0 ? "neg" : ""}">${fmt(r.backorder)}</td>
+        <td>${fmt(r.cost)}</td>
+        <td>${fmt(weekCost)}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+/* ================= HELPERS ================= */
+function fmt(v){ return (v === null || v === undefined) ? "—" : v.toLocaleString("vi-VN"); }
+function round1(v){ return Math.round(v*10)/10; }
+function avg(arr){ const a = arr.filter(v => v !== null && v !== undefined); return a.length ? a.reduce((s,v)=>s+v,0)/a.length : 0; }
+function escapeHtml(s){
+  return (s || "").toString().replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+
+/* ================= INIT ================= */
+loadPermissions();
+</script>
+</body>
+</html>
