@@ -295,12 +295,64 @@ const SHEET_ID = "1xcaOGmZyf0G2KqywfwYOkGnbcCTB18GQZqYdEAgb9P0";
 const REFRESH_MS = 10000;
 
 const ROLE_CONFIG = {
-  Manufacturer: { label:"Nhà Sản Xuất",   color:"var(--blue)",  cols:{week:0,  beg:1,  order:2,  incoming:3,  demand:4,  shipment:5,  backorder:6,  cost:7} },
-  Distributor:  { label:"Nhà Phân Phối",  color:"var(--cyan)",  cols:{week:9,  beg:10, order:11, incoming:12, demand:13, shipment:14, backorder:15, cost:16} },
-  Wholesaler:   { label:"Nhà Bán Buôn",   color:"var(--amber)", cols:{week:18, beg:19, order:20, incoming:21, demand:22, shipment:23, backorder:24, cost:25} },
-  Retailer:     { label:"Nhà Bán Lẻ",     color:"var(--green)", cols:{week:27, beg:28, order:29, incoming:30, demand:31, shipment:32, backorder:33, cost:34} }
+  Manufacturer: { label:"Nhà Sản Xuất",   color:"var(--blue)"  },
+  Distributor:  { label:"Nhà Phân Phối",  color:"var(--cyan)"  },
+  Wholesaler:   { label:"Nhà Bán Buôn",   color:"var(--amber)" },
+  Retailer:     { label:"Nhà Bán Lẻ",     color:"var(--green)" }
 };
 const ROLE_ORDER = ["Retailer","Wholesaler","Distributor","Manufacturer"];
+
+// Nhãn dòng chỉ số (cột A trong tab Master) -> tên trường nội bộ.
+// So khớp không phân biệt hoa/thường, bỏ khoảng trắng thừa.
+const METRIC_LABELS = {
+  "beginning stock": "beg",
+  "place order": "order",
+  "incomming stock": "incoming",
+  "incoming stock": "incoming",
+  "demand": "demand",
+  "shipment": "shipment",
+  "backorder": "backorder",
+  "cost": "cost"
+};
+
+// Tab Master hiện có cấu trúc: mỗi vai trò là 1 khối dọc —
+// dòng đầu = tên vai trò + các cột tuần (W0, W1, ...),
+// 7 dòng tiếp theo = Beginning Stock / Place order / Incomming stock / Demand / Shipment / Backorder / Cost,
+// rồi tới 1 dòng trống trước khi sang khối tiếp theo.
+function parseMasterBlocks(rows){
+  const roleLabelsLower = Object.keys(ROLE_CONFIG).map(r => r.toLowerCase());
+  const result = {};
+  for (let i = 0; i < rows.length; i++){
+    const label = (rows[i][0] || "").toString().trim();
+    const roleKey = Object.keys(ROLE_CONFIG).find(r => r.toLowerCase() === label.toLowerCase());
+    if (!roleKey) continue;
+
+    const weeks = rows[i].slice(1);
+    const metricRows = {};
+    for (let k = 1; k <= 10; k++){
+      const r = rows[i + k];
+      if (!r) break;
+      const rl = (r[0] || "").toString().trim().toLowerCase();
+      if (!rl) break; // dòng trống = hết khối
+      if (roleLabelsLower.includes(rl)) break; // đụng khối vai trò kế tiếp
+      if (METRIC_LABELS[rl]) metricRows[METRIC_LABELS[rl]] = r.slice(1);
+    }
+
+    const series = weeks.map((w, idx) => ({
+      week: w,
+      beg: toNum(metricRows.beg ? metricRows.beg[idx] : null),
+      order: toNum(metricRows.order ? metricRows.order[idx] : null),
+      incoming: toNum(metricRows.incoming ? metricRows.incoming[idx] : null),
+      demand: toNum(metricRows.demand ? metricRows.demand[idx] : null),
+      shipment: toNum(metricRows.shipment ? metricRows.shipment[idx] : null),
+      backorder: toNum(metricRows.backorder ? metricRows.backorder[idx] : null),
+      cost: toNum(metricRows.cost ? metricRows.cost[idx] : null)
+    })).filter(r => typeof r.week === "string" && /^W\d+/.test(r.week));
+
+    result[roleKey] = series;
+  }
+  return result;
+}
 
 /* ================= STATE ================= */
 let permissionMap = {};   // email(lowercase) -> {role, name}
@@ -433,11 +485,8 @@ async function refreshAll(){
   document.getElementById("refreshText").textContent = "đang cập nhật…";
   try{
     const rows = await fetchCsvRows(GID.MASTER);
-    // keep only real weekly data rows (Manufacturer block week col looks like "W0","W1"...)
-    const weekRows = rows.filter(r => typeof r[0] === "string" && /^W\d+/.test(r[0]));
-
-    const parsed = {};
-    ROLE_ORDER.forEach(role => { parsed[role] = extractRoleSeries(weekRows, role); });
+    const parsed = parseMasterBlocks(rows);
+    ROLE_ORDER.forEach(r => { if (!parsed[r]) parsed[r] = []; });
 
     if (currentUser.role === "Admin"){
       renderOverviewStrip(parsed);
@@ -455,20 +504,6 @@ async function refreshAll(){
          <div class="kpi-sub" style="margin-top:4px;">Kiểm tra: tab "Master" có đang bị ẩn (hidden sheet) không, và đã Publish to web lại chưa.</div>
        </div>`;
   }
-}
-
-function extractRoleSeries(weekRows, role){
-  const c = ROLE_CONFIG[role].cols;
-  return weekRows.map(r => ({
-    week: r[c.week],
-    beg: toNum(r[c.beg]),
-    order: toNum(r[c.order]),
-    incoming: toNum(r[c.incoming]),
-    demand: toNum(r[c.demand]),
-    shipment: toNum(r[c.shipment]),
-    backorder: toNum(r[c.backorder]),
-    cost: toNum(r[c.cost])
-  }));
 }
 
 function toNum(v){
