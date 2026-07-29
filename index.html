@@ -448,6 +448,12 @@ async function refreshAll(){
     document.getElementById("refreshText").textContent = "cập nhật lúc " + new Date().toLocaleTimeString("vi-VN");
   }catch(e){
     document.getElementById("refreshText").textContent = "lỗi kết nối, sẽ thử lại…";
+    document.getElementById("kpiGrid").innerHTML =
+      `<div class="kpi" style="grid-column:1/-1;">
+         <div class="kpi-label" style="color:var(--red);">Không đọc được dữ liệu tab Master</div>
+         <div class="kpi-sub" style="margin-top:8px; font-size:13px;">Chi tiết lỗi: ${escapeHtml(e && e.message ? e.message : String(e))}</div>
+         <div class="kpi-sub" style="margin-top:4px;">Kiểm tra: tab "Master" có đang bị ẩn (hidden sheet) không, và đã Publish to web lại chưa.</div>
+       </div>`;
   }
 }
 
